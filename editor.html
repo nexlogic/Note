@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Note Editor</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;500&family=Source+Sans+3:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  html, body { height: 100%; overflow: hidden; font-family: 'Source Sans 3', sans-serif; }
+
+  #app { display: flex; flex-direction: column; height: 100vh; }
+
+  .navbar { border-bottom: 1px solid #dee2e6; flex-shrink: 0; }
+
+  #status-msg { font-size: 12px; color: #198754; opacity: 0; transition: opacity 0.3s; }
+  #status-msg.show { opacity: 1; }
+
+  #main { display: flex; flex: 1; overflow: hidden; }
+
+  /* Left panel */
+  #left-panel {
+    width: 280px; min-width: 240px;
+    border-right: 1px solid #dee2e6;
+    display: flex; flex-direction: column;
+    overflow: hidden; flex-shrink: 0;
+    background: #f8f9fa;
+  }
+  .panel-header {
+    padding: 8px 14px;
+    font-size: 11px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.06em;
+    color: #6c757d; border-bottom: 1px solid #dee2e6;
+    background: #fff;
+  }
+  #meta-form { padding: 12px 14px; overflow-y: auto; flex: 1; }
+  #meta-form label { font-size: 12px; font-weight: 500; color: #495057; margin-bottom: 3px; }
+  #meta-form .form-control { font-size: 12px; font-family: 'Source Sans 3', sans-serif; }
+
+  /* Tags */
+  #tags-container {
+    border: 1px solid #ced4da; border-radius: 0.375rem;
+    padding: 4px 8px; display: flex; flex-wrap: wrap;
+    gap: 4px; min-height: 34px; background: #fff;
+    cursor: text; transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  #tags-container.focused { border-color: #86b7fe; box-shadow: 0 0 0 0.25rem rgba(13,110,253,.25); }
+  .tag {
+    display: inline-flex; align-items: center; gap: 3px;
+    background: #0d6efd; color: #fff;
+    font-size: 11px; padding: 1px 6px 1px 8px; border-radius: 3px;
+  }
+  .tag-remove { background: none; border: none; color: #fff; opacity: 0.75; font-size: 14px; line-height: 1; cursor: pointer; padding: 0 1px; }
+  .tag-remove:hover { opacity: 1; }
+  #tag-input { background: transparent; border: none; outline: none; font-size: 13px; min-width: 80px; flex: 1; padding: 1px 2px; }
+
+  .section-title {
+    font-size: 11px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.06em; color: #6c757d;
+    padding: 10px 0 6px; border-top: 1px solid #dee2e6; margin-top: 6px;
+  }
+
+  /* Image list */
+  #image-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .image-entry {
+    display: flex; align-items: center; gap: 8px;
+    background: #fff; border: 1px solid #dee2e6;
+    border-radius: 6px; padding: 6px 8px;
+  }
+  .image-thumb { width: 36px; height: 36px; object-fit: cover; border-radius: 4px; border: 1px solid #dee2e6; flex-shrink: 0; }
+  .image-entry-info { flex: 1; overflow: hidden; }
+  .image-entry-name { font-size: 11px; font-weight: 500; color: #212529; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .image-entry-size { font-size: 10px; color: #6c757d; }
+
+  #drop-zone {
+    border: 2px dashed #ced4da; border-radius: 6px;
+    padding: 14px 10px; text-align: center;
+    color: #6c757d; font-size: 12px; cursor: pointer;
+    transition: all 0.15s; background: #fff;
+  }
+  #drop-zone:hover, #drop-zone.dragover { border-color: #0d6efd; color: #0d6efd; background: #f0f5ff; }
+  #file-input { display: none; }
+
+  /* Resizer */
+  #resizer { width: 5px; cursor: col-resize; background: #dee2e6; flex-shrink: 0; transition: background 0.15s; }
+  #resizer:hover { background: #0d6efd; }
+
+  /* Editor panel */
+  #editor-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: #fff; min-height: 0; min-width: 0; }
+
+  /* FM badge */
+  #fm-badge {
+    display: flex; flex-wrap: wrap; gap: 5px;
+    padding: 6px 14px; border-bottom: 1px solid #dee2e6;
+    background: #f8f9fa; flex-shrink: 0; align-items: center; min-height: 34px;
+  }
+  .fm-badge-item { font-size: 11px; background: #e9ecef; border-radius: 3px; padding: 1px 7px; color: #495057; }
+  .fm-badge-item span { color: #0d6efd; font-weight: 500; }
+
+  /* Tabs */
+  #editor-tabs { border-bottom: 1px solid #dee2e6; padding: 0 14px; background: #fff; flex-shrink: 0; }
+  #editor-tabs .nav-link { font-size: 13px; padding: 7px 14px; color: #6c757d; border: none; border-bottom: 2px solid transparent; border-radius: 0; }
+  #editor-tabs .nav-link.active { color: #0d6efd; border-bottom-color: #0d6efd; font-weight: 500; }
+  #editor-tabs .nav-link:hover { color: #0d6efd; }
+
+  #editor-wrapper { flex: 1; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+
+  #editor-container { display: flex; flex: 1; overflow: auto; min-height: 0; min-width: 0; }
+
+  #line-numbers {
+    width: 46px; flex-shrink: 0;
+    font-family: 'Source Code Pro', monospace; font-size: 13px; line-height: 1.7;
+    color: #adb5bd; padding: 14px 6px; text-align: right;
+    background: #f8f9fa; border-right: 1px solid #dee2e6;
+    overflow: hidden; user-select: none; white-space: pre;
+    position: sticky; left: 0; z-index: 1;
+  }
+
+  #editor {
+    flex: 1; min-width: 100%;
+    background: #fff; border: none; outline: none;
+    color: #212529; font-family: 'Source Code Pro', monospace;
+    font-size: 13px; line-height: 1.7; padding: 14px 18px;
+    resize: none; overflow: visible;
+    white-space: pre;
+    tab-size: 2; box-sizing: border-box;
+  }
+
+  #preview { display: none; flex: 1; overflow-y: auto; padding: 28px 36px; background: #fff; }
+  #preview h2 { font-size: 18px; font-weight: 600; margin: 24px 0 10px; border-bottom: 1px solid #dee2e6; padding-bottom: 6px; }
+  #preview h2:first-child { margin-top: 0; }
+  #preview h3 { font-size: 15px; font-weight: 600; margin: 18px 0 8px; }
+  #preview p { font-size: 14px; line-height: 1.75; margin-bottom: 12px; }
+  #preview img { max-width: 100%; border-radius: 4px; border: 1px solid #dee2e6; margin: 12px 0; display: block; }
+  #preview code { font-family: 'Source Code Pro', monospace; font-size: 12px; background: #f8f9fa; color: #d63384; padding: 1px 5px; border-radius: 3px; }
+  #preview pre { background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 6px; padding: 14px; overflow-x: auto; margin: 12px 0; }
+  #preview strong { font-weight: 600; }
+  #preview hr { border-top: 1px solid #dee2e6; margin: 20px 0; }
+
+  /* Right panel */
+  #right-panel { width: 0; overflow: hidden; transition: width 0.25s; border-left: 1px solid #dee2e6; background: #f8f9fa; display: flex; flex-direction: column; flex-shrink: 0; }
+  #right-panel.open { width: 300px; }
+  #right-panel .panel-header { padding: 8px 14px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #6c757d; border-bottom: 1px solid #dee2e6; background: #fff; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+  #raw-output { flex: 1; font-family: 'Source Code Pro', monospace; font-size: 10px; line-height: 1.6; color: #495057; padding: 12px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
+
+  /* Modal */
+  #img-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 1050; align-items: center; justify-content: center; }
+  #img-modal.show { display: flex; }
+  #img-modal img { max-width: 90vw; max-height: 85vh; border-radius: 6px; border: 1px solid #dee2e6; box-shadow: 0 8px 32px rgba(0,0,0,0.3); }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- NAVBAR -->
+  <nav class="navbar navbar-light bg-white px-3 py-2">
+    <span class="navbar-brand mb-0 h6">
+      <i class="bi bi-journal-text text-primary me-2"></i>Note Editor
+    </span>
+    <div class="d-flex align-items-center gap-2">
+      <button class="btn btn-outline-secondary btn-sm" onclick="newNote()">
+        <i class="bi bi-plus-lg me-1"></i>New
+      </button>
+      <button class="btn btn-outline-secondary btn-sm" onclick="loadFile()">
+        <i class="bi bi-folder2-open me-1"></i>Open
+      </button>
+      <input type="file" id="open-file-input" accept=".md" style="display:none" onchange="handleOpenFile(event)">
+      <div class="vr mx-1"></div>
+      <button class="btn btn-primary btn-sm" onclick="saveFile()">
+        <i class="bi bi-download me-1"></i>Save .md
+      </button>
+      <button class="btn btn-outline-secondary btn-sm" onclick="copyToClipboard()">
+        <i class="bi bi-clipboard me-1"></i>Copy
+      </button>
+      <div class="vr mx-1"></div>
+      <button class="btn btn-outline-secondary btn-sm" onclick="toggleRawPanel()" id="raw-toggle-btn">
+        <i class="bi bi-code-slash me-1"></i>Raw
+      </button>
+      <span id="status-msg" class="ms-2 small">
+        <i class="bi bi-check-circle-fill me-1"></i><span id="status-text">Saved!</span>
+      </span>
+    </div>
+  </nav>
+
+  <div id="main">
+
+    <!-- LEFT PANEL -->
+    <div id="left-panel">
+      <div class="panel-header"><i class="bi bi-card-list me-1"></i>Frontmatter</div>
+      <div id="meta-form">
+
+        <div class="row g-2 mb-2">
+          <div class="col-7">
+            <label class="form-label">ID</label>
+            <input type="text" class="form-control form-control-sm" id="f-id" placeholder="e.g. 20260203-0">
+          </div>
+          <div class="col-5">
+            <label class="form-label">Date</label>
+            <input type="date" class="form-control form-control-sm" id="f-date">
+          </div>
+        </div>
+
+        <div class="mb-2">
+          <label class="form-label">Title</label>
+          <input type="text" class="form-control form-control-sm" id="f-title" placeholder="Document title…">
+        </div>
+
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label">First</label>
+            <input type="text" class="form-control form-control-sm" id="f-first" placeholder="e.g. DynaWorks">
+          </div>
+          <div class="col-6">
+            <label class="form-label">Second</label>
+            <input type="text" class="form-control form-control-sm" id="f-second" placeholder="e.g. Changes">
+          </div>
+        </div>
+
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label">Third</label>
+            <input type="text" class="form-control form-control-sm" id="f-third" placeholder="e.g. SASH">
+          </div>
+          <div class="col-6">
+            <label class="form-label">Author</label>
+            <input type="text" class="form-control form-control-sm" id="f-author" placeholder="Name">
+          </div>
+        </div>
+
+        <div class="mb-2">
+          <label class="form-label">Tags <span class="text-muted fw-normal">(Enter or comma)</span></label>
+          <div id="tags-container" onclick="document.getElementById('tag-input').focus()">
+            <input type="text" id="tag-input" placeholder="add tag…">
+          </div>
+        </div>
+
+        <div class="section-title"><i class="bi bi-images me-1"></i>Images</div>
+        <div id="image-list"></div>
+        <div id="drop-zone" onclick="document.getElementById('file-input').click()">
+          <i class="bi bi-cloud-upload fs-5 d-block mb-1"></i>
+          Drop images or click to upload<br>
+          <small class="text-muted">Paste image (Ctrl+V) · Excel table → markdown</small>
+        </div>
+        <input type="file" id="file-input" accept="image/*" multiple onchange="handleImageUpload(event)">
+
+      </div>
+    </div>
+
+    <!-- RESIZER -->
+    <div id="resizer"></div>
+
+    <!-- EDITOR PANEL -->
+    <div id="editor-panel">
+      <div id="fm-badge"></div>
+      <div id="editor-tabs">
+        <ul class="nav">
+          <li class="nav-item">
+            <a class="nav-link active" href="#" onclick="switchTab('edit');return false;">
+              <i class="bi bi-pencil me-1"></i>Edit
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link" href="#" onclick="switchTab('preview');return false;">
+              <i class="bi bi-eye me-1"></i>Preview
+            </a>
+          </li>
+        </ul>
+      </div>
+      <div id="editor-wrapper">
+        <div id="editor-container">
+          <div id="line-numbers">1</div>
+          <textarea id="editor" spellcheck="false" placeholder="Write markdown here…"></textarea>
+        </div>
+        <div id="preview"></div>
+      </div>
+    </div>
+
+    <!-- RAW PANEL -->
+    <div id="right-panel">
+      <div class="panel-header">
+        <span><i class="bi bi-code-slash me-1"></i>Raw Output</span>
+        <button class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="toggleRawPanel()">
+          <i class="bi bi-x"></i>
+        </button>
+      </div>
+      <div id="raw-output"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Image modal -->
+<div id="img-modal" onclick="this.classList.remove('show')">
+  <img id="modal-img" src="" alt="">
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+let images = {}, tags = [], currentTab = 'edit', rawPanelOpen = false, noteCounter = 0;
+
+window.addEventListener('DOMContentLoaded', () => {
+  initResizer(); initDragDrop(); initTagInput(); initEditor();
+  updateId(); setDateToday(); loadSampleNote();
+  updateLineNumbers(); updateFmBadge();
+});
+
+function setDateToday() {
+  document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+}
+function updateId() {
+  const d = new Date();
+  const ds = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+  document.getElementById('f-id').value = `${ds}-${noteCounter}`;
+}
+
+function loadSampleNote() {
+  document.getElementById('f-title').value = 'Clad Inswing French Door Btm Rail';
+  document.getElementById('f-first').value = 'DynaWorks';
+  document.getElementById('f-second').value = 'Changes';
+  document.getElementById('f-third').value = 'SASH';
+  document.getElementById('f-author').value = 'Peter';
+
+  addTag('Sash'); addTag('Btm rail');
+  document.getElementById('editor').value =
+`## Request
+
+by Grant  email : 250023 line 6
+
+Bottom rail on clad doors, the clad doesn't cover the glass. Wood portion needs to be about 3/8" smaller for the clad to cover.
+
+## Analysis
+
+The selection for Alum & Brass Clad has been changed.
+
+Stileface - 0.25" + constant
+`;
+  updateLineNumbers(); updateFmBadge();
+}
+
+// Tags
+function initTagInput() {
+  const input = document.getElementById('tag-input');
+  const container = document.getElementById('tags-container');
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault();
+      const val = input.value.trim().replace(/,$/, '');
+      if (val) { addTag(val); input.value = ''; }
+    } else if (e.key === 'Backspace' && input.value === '' && tags.length > 0) {
+      removeTag(tags[tags.length - 1]);
+    }
+  });
+  input.addEventListener('focus', () => container.classList.add('focused'));
+  input.addEventListener('blur', () => { container.classList.remove('focused'); const v = input.value.trim(); if (v) { addTag(v); input.value = ''; } });
+}
+function addTag(name) { if (!name || tags.includes(name)) return; tags.push(name); renderTags(); updateFmBadge(); }
+function removeTag(name) { tags = tags.filter(t => t !== name); renderTags(); updateFmBadge(); }
+function renderTags() {
+  const container = document.getElementById('tags-container');
+  const input = document.getElementById('tag-input');
+  container.innerHTML = '';
+  tags.forEach(t => {
+    const tag = document.createElement('span');
+    tag.className = 'tag';
+    tag.innerHTML = `${t}<button class="tag-remove" onclick="removeTag('${t.replace(/'/g,"\\'")}')">×</button>`;
+    container.appendChild(tag);
+  });
+  container.appendChild(input);
+}
+
+// Editor
+function initEditor() {
+  const ed = document.getElementById('editor');
+  ed.addEventListener('input', () => { updateLineNumbers(); updateRawPanel(); });
+  ed.addEventListener('scroll', syncLineNumbers);
+  ed.addEventListener('keydown', e => {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const s = ed.selectionStart;
+      ed.value = ed.value.substring(0,s) + '  ' + ed.value.substring(ed.selectionEnd);
+      ed.selectionStart = ed.selectionEnd = s + 2;
+      updateLineNumbers();
+    }
+  });
+  ed.addEventListener('paste', e => {
+    if (!e.clipboardData) return;
+
+    // Priority 1: Excel/Sheets TSV table (synchronous getData)
+    const plainText = e.clipboardData.getData('text/plain');
+    if (plainText) {
+      const rows = plainText.split(/\r?\n/).filter(l => l.trim() !== '').map(l => l.split('\t'));
+      const isTable = rows.length >= 1 && rows.some(r => r.length > 1);
+      if (isTable) {
+        e.preventDefault();
+        const colCount = Math.max(...rows.map(r => r.length));
+        const pad = r => { const c = [...r]; while (c.length < colCount) c.push(''); return c; };
+        const mdHeader = '| ' + pad(rows[0]).join(' | ') + ' |';
+        const mdSep    = '| ' + Array(colCount).fill('---').join(' | ') + ' |';
+        const mdBody   = rows.slice(1).map(r => '| ' + pad(r).join(' | ') + ' |').join('\n');
+        const mdTable  = mdHeader + '\n' + mdSep + (mdBody ? '\n' + mdBody : '') + '\n';
+        const pos = ed.selectionStart;
+        ed.value = ed.value.substring(0, pos) + '\n' + mdTable + '\n' + ed.value.substring(ed.selectionEnd);
+        ed.selectionStart = ed.selectionEnd = pos + mdTable.length + 2;
+        updateLineNumbers(); updateRawPanel();
+        return;
+      }
+    }
+
+    // Priority 2: image (screenshot, copied image)
+    const items = e.clipboardData.items;
+    for (const item of items) {
+      if (item.type.startsWith('image/')) {
+        e.preventDefault();
+        const file = item.getAsFile();
+        const ts = new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);
+        const ext = item.type.split('/')[1];
+        processImageFile(new File([file], `pasted-${ts}.${ext}`, { type: item.type }));
+        break;
+      }
+    }
+  });
+  ['f-id','f-title','f-first','f-second','f-third','f-author','f-date'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => { updateFmBadge(); updateRawPanel(); });
+  });
+}
+function updateLineNumbers() {
+  const lines = document.getElementById('editor').value.split('\n').length;
+  document.getElementById('line-numbers').textContent = Array.from({length: lines}, (_,i) => i+1).join('\n');
+  syncLineNumbers();
+}
+function syncLineNumbers() {
+  document.getElementById('line-numbers').scrollTop = document.getElementById('editor').scrollTop;
+}
+
+// Tabs
+function switchTab(tab) {
+  currentTab = tab;
+  const ec = document.getElementById('editor-container'), pv = document.getElementById('preview');
+  document.querySelectorAll('#editor-tabs .nav-link').forEach((el, i) => {
+    el.classList.toggle('active', (i===0 && tab==='edit') || (i===1 && tab==='preview'));
+  });
+  if (tab === 'edit') { ec.style.display = 'flex'; pv.style.display = 'none'; }
+  else { ec.style.display = 'none'; pv.style.display = 'block'; renderPreview(); }
+}
+function renderPreview() {
+  let body = buildFinalMarkdown().replace(/^---[\s\S]*?---\n*/, '');
+  body = body
+    .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+    .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/!\[([^\]]*)\]\((data:[^)]+)\)/g, '<img alt="$1" src="$2">')
+    .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img alt="$1" src="$2">')
+    .replace(/^---$/gm, '<hr>')
+    .replace(/\n\n/g, '</p><p>').replace(/\n/g, '<br>');
+  document.getElementById('preview').innerHTML = '<p>' + body + '</p>';
+}
+
+// Images
+function handleImageUpload(e) { Array.from(e.target.files).forEach(processImageFile); e.target.value = ''; }
+function processImageFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    const dataUrl = e.target.result;
+    images[file.name] = { dataUrl, type: file.type, size: file.size };
+    renderImageList();
+    insertImageMarkdown(file.name, dataUrl);
+    updateRawPanel();
+  };
+  reader.readAsDataURL(file);
+}
+function insertImageMarkdown(name, dataUrl) {
+  const ed = document.getElementById('editor');
+  const pos = ed.selectionStart;
+  const insert = `\n![${name}](${dataUrl})\n`;
+  ed.value = ed.value.substring(0, pos) + insert + ed.value.substring(pos);
+  ed.selectionStart = ed.selectionEnd = pos + insert.length;
+  updateLineNumbers();
+}
+function renderImageList() {
+  const list = document.getElementById('image-list');
+  list.innerHTML = '';
+  Object.entries(images).forEach(([name, img]) => {
+    const kb = (img.size / 1024).toFixed(1);
+    const div = document.createElement('div');
+    div.className = 'image-entry';
+    const safeName = name.replace(/'/g, "\\'");
+    div.innerHTML = `
+      <img class="image-thumb" src="${img.dataUrl}" alt="${name}">
+      <div class="image-entry-info">
+        <div class="image-entry-name">${name}</div>
+        <div class="image-entry-size">${kb} KB · embedded</div>
+      </div>
+      <div class="d-flex gap-1">
+        <button class="btn btn-outline-secondary btn-sm py-0 px-1" onclick="previewImage('${safeName}')" title="Preview"><i class="bi bi-eye"></i></button>
+        <button class="btn btn-outline-primary btn-sm py-0 px-1" onclick="insertImageIntoEditor('${safeName}')" title="Re-insert"><i class="bi bi-plus"></i></button>
+        <button class="btn btn-outline-danger btn-sm py-0 px-1" onclick="removeImage('${safeName}')" title="Remove"><i class="bi bi-trash"></i></button>
+      </div>`;
+    list.appendChild(div);
+  });
+}
+function previewImage(name) { document.getElementById('modal-img').src = images[name].dataUrl; document.getElementById('img-modal').classList.add('show'); }
+function insertImageIntoEditor(name) { insertImageMarkdown(name, images[name].dataUrl); }
+function removeImage(name) { delete images[name]; renderImageList(); updateRawPanel(); }
+
+// Drag & Drop
+function initDragDrop() {
+  const dz = document.getElementById('drop-zone'), ed = document.getElementById('editor');
+  ['dragenter','dragover'].forEach(evt => { dz.addEventListener(evt, e => { e.preventDefault(); dz.classList.add('dragover'); }); ed.addEventListener(evt, e => e.preventDefault()); });
+  ['dragleave','drop'].forEach(evt => dz.addEventListener(evt, () => dz.classList.remove('dragover')));
+  dz.addEventListener('drop', e => { e.preventDefault(); Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/')).forEach(processImageFile); });
+  ed.addEventListener('drop', e => { const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/')); if (files.length) { e.preventDefault(); files.forEach(processImageFile); } });
+}
+
+// FM Badge
+function updateFmBadge() {
+  const fields = [['id', 'f-id'], ['title', 'f-title'], ['author', 'f-author'], ['date', 'f-date']];
+  document.getElementById('fm-badge').innerHTML = fields
+    .map(([k, id]) => { const v = document.getElementById(id).value; return v ? `<span class="fm-badge-item">${k}: <span>${v}</span></span>` : ''; })
+    .join('');
+}
+
+// Build markdown
+function buildFinalMarkdown() {
+  const id = document.getElementById('f-id').value;
+  const title = document.getElementById('f-title').value;
+  const first = document.getElementById('f-first').value;
+  const second = document.getElementById('f-second').value;
+  const third = document.getElementById('f-third').value;
+  const author = document.getElementById('f-author').value;
+  const dateVal = document.getElementById('f-date').value;
+  const body = document.getElementById('editor').value;
+  let dateFormatted = dateVal;
+  if (dateVal) { const p = dateVal.split('-'); dateFormatted = `${p[0]} ${parseInt(p[1])} ${parseInt(p[2])}`; }
+  const fm = `--- \n\nid: ${id}\n\ntitle: ${title}\n\nfirst: ${first}\n\nsecond: ${second}\n\nthird: ${third}\n\nauthor: ${author}\n\ndate: ${dateFormatted}\n\ntags: ${tags.join(', ')}\n\n---`;
+  return `${fm}\n\n${body}`;
+}
+
+// Raw panel
+function toggleRawPanel() {
+  rawPanelOpen = !rawPanelOpen;
+  document.getElementById('right-panel').classList.toggle('open', rawPanelOpen);
+  document.getElementById('raw-toggle-btn').innerHTML = rawPanelOpen
+    ? '<i class="bi bi-code-slash me-1"></i>Hide Raw'
+    : '<i class="bi bi-code-slash me-1"></i>Raw';
+  if (rawPanelOpen) updateRawPanel();
+}
+function updateRawPanel() {
+  if (!rawPanelOpen) return;
+  const display = buildFinalMarkdown().replace(/!\[([^\]]*)\]\(data:[^)]{60}[^)]+\)/g, (m, alt) => `![${alt}](data:…[base64]…)`);
+  document.getElementById('raw-output').textContent = display;
+}
+
+// File ops
+function loadFile() { document.getElementById('open-file-input').click(); }
+function handleOpenFile(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => parseFrontmatter(ev.target.result);
+  reader.readAsText(file); e.target.value = '';
+}
+function parseFrontmatter(content) {
+  const fmMatch = content.match(/^---\s*([\s\S]*?)\s*---\s*([\s\S]*)$/);
+  if (!fmMatch) { document.getElementById('editor').value = content; updateLineNumbers(); return; }
+  const fm = fmMatch[1], body = fmMatch[2];
+  const get = key => { const m = fm.match(new RegExp(`^${key}:\\s*(.+)$`, 'm')); return m ? m[1].trim() : ''; };
+  document.getElementById('f-id').value = get('id');
+  document.getElementById('f-title').value = get('title');
+  document.getElementById('f-first').value = get('first');
+  document.getElementById('f-second').value = get('second');
+  document.getElementById('f-third').value = get('third');
+  document.getElementById('f-author').value = get('author');
+  const rawDate = get('date');
+  if (rawDate) { const p = rawDate.split(/\s+/); if (p.length === 3) document.getElementById('f-date').value = `${p[0]}-${String(p[1]).padStart(2,'0')}-${String(p[2]).padStart(2,'0')}`; }
+  tags = []; const tagStr = get('tags');
+  if (tagStr) tagStr.split(',').map(t=>t.trim()).filter(Boolean).forEach(addTag);
+  images = {};
+  const imgRe = /!\[([^\]]*)\]\((data:image\/[^;]+;base64,[^)]+)\)/g; let m;
+  while ((m = imgRe.exec(body)) !== null) {
+    const name = m[1] || `image_${Object.keys(images).length+1}`;
+    images[name] = { dataUrl: m[2], type: m[2].split(';')[0].split(':')[1], size: Math.round(m[2].length * 0.75) };
+  }
+  renderImageList();
+  document.getElementById('editor').value = body.trimStart();
+  updateLineNumbers(); updateFmBadge(); updateRawPanel();
+  showStatus('Loaded!');
+}
+function saveFile() {
+  const title = document.getElementById('f-title').value || 'note';
+  const filename = title.replace(/[^a-z0-9]/gi, '_').replace(/_+/g,'_') + '.md';
+  const blob = new Blob([buildFinalMarkdown()], { type: 'text/markdown' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+  URL.revokeObjectURL(a.href); noteCounter++; updateId(); showStatus('Saved!');
+}
+function copyToClipboard() { navigator.clipboard.writeText(buildFinalMarkdown()).then(() => showStatus('Copied!')); }
+function newNote() {
+  if (!confirm('Start a new note? Unsaved changes will be lost.')) return;
+  images = {}; tags = []; renderImageList(); renderTags();
+  document.getElementById('editor').value = '';
+  ['f-title','f-first','f-second','f-third','f-author'].forEach(id => document.getElementById(id).value = '');
+  noteCounter++; updateId(); setDateToday();
+  updateLineNumbers(); updateFmBadge(); updateRawPanel();
+}
+function showStatus(msg) {
+  document.getElementById('status-text').textContent = msg;
+  const el = document.getElementById('status-msg');
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+// Resizer
+function initResizer() {
+  const resizer = document.getElementById('resizer'), left = document.getElementById('left-panel');
+  let dragging = false, startX, startW;
+  resizer.addEventListener('mousedown', e => { dragging = true; startX = e.clientX; startW = left.offsetWidth; document.body.style.userSelect = 'none'; document.body.style.cursor = 'col-resize'; });
+  document.addEventListener('mousemove', e => { if (!dragging) return; left.style.width = Math.max(220, Math.min(420, startW + e.clientX - startX)) + 'px'; });
+  document.addEventListener('mouseup', () => { dragging = false; document.body.style.userSelect = ''; document.body.style.cursor = ''; });
+}
+</script>
+</body>
+</html>
